@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+body{margin:0;background:#7fb96b;font:12px monospace}
+canvas{image-rendering:pixelated;display:block}
+</style></head><body>
+<canvas id="c" width="900" height="420"></canvas>
+<script type="module">
+import { getSprite, SPRITE_W, SPRITE_H } from '/js/sprites.js';
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+ctx.imageSmoothingEnabled = false;
+const looks = [
+  {hair:0,shirt:4,pants:0,skin:0},
+  {hair:3,shirt:0,pants:1,skin:1},
+  {hair:5,shirt:7,pants:3,skin:2},
+  {hair:7,shirt:2,pants:5,skin:3},
+];
+const dirs = ['down','left','right','up'];
+let y = 10;
+for (let li = 0; li < looks.length; li++) {
+  let x = 10;
+  for (const d of dirs) {
+    for (let f = 0; f < 3; f++) {
+      const spr = getSprite(d, f, looks[li]);
+      ctx.drawImage(spr, x, y, SPRITE_W * 5, SPRITE_H * 5);
+      ctx.strokeStyle = 'rgba(255,0,0,.35)';
+      ctx.strokeRect(x, y, SPRITE_W * 5, SPRITE_H * 5);
+      x += SPRITE_W * 5 + 8;
+    }
+  }
+  y += SPRITE_H * 5 + 10;
+}
+window.__ready = true;
+</script></body></html>

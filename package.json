@@ -1,0 +1,5 @@
+{
+  "type": "module",
+  "private": true,
+  "description": "public/ 下的 js 都是浏览器端 ES Module；此文件让 node 运行 tools/vect 脚本时正确识别它们，消除 MODULE_TYPELESS_PACKAGE_JSON 警告。server.js 在根目录（CommonJS），不受影响。"
+}

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>场景物画廊</title>
+<style>
+  body { margin: 0; background: #6fae5c; font: 12px ui-monospace, monospace; color: #1d1a15; }
+  #row { display: flex; flex-wrap: wrap; gap: 14px; padding: 14px 16px; }
+  .cell { text-align: center; }
+  canvas { background: #7fb96b; border: 1px solid rgba(0,0,0,.22); image-rendering: pixelated; display: block; }
+</style>
+</head>
+<body>
+<div id="row"></div>
+<script type="module">
+import { WorldRenderer } from './js/render.js';
+import { PPM } from './js/world.js';
+import { getSprite, SPRITE_W, SPRITE_H } from './js/sprites.js';
+
+const world = new WorldRenderer();
+const KINDS = ['bin', 'board', 'vending', 'shuttle', 'postbox', 'fountain', 'locker', 'cat', 'cone', 'hydrant'];
+const S = 5;
+const row = document.getElementById('row');
+const look = { hair: 0, shirt: 4, pants: 0, skin: 0 };
+
+for (const kind of KINDS) {
+  const p = world.props.find((o) => o.kind === kind);
+  if (!p) continue;
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const cv = document.createElement('canvas');
+  cv.width = 60 * S; cv.height = 66 * S;
+  cell.appendChild(cv);
+  const label = document.createElement('div');
+  label.textContent = kind;
+  cell.appendChild(label);
+  row.appendChild(cell);
+
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.save();
+  c.scale(S, S);
+  // 把 (p.x,p.y) 放到画布 (30, 54)
+  c.translate(30 - p.x * PPM, 54 - p.y * PPM);
+  world.drawProp(c, p);
+  // 对照人物（站在物件右侧）
+  const spr = getSprite('down', 0, look, 'stand');
+  c.drawImage(spr, Math.round(42 - SPRITE_W / 2), Math.round(54 - SPRITE_H + 2));
+  c.restore();
+}
+</script>
+</body>
+</html>

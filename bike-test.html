@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>自行车 / 骑姿测试</title>
+<style>
+  body { margin: 0; background: #6fae5c; font: 12px ui-monospace, monospace; color: #1d1a15; }
+  .row { display: flex; gap: 26px; padding: 18px 22px; align-items: flex-end; }
+  .cell { text-align: center; }
+  canvas { background: #7fb96b; border: 1px solid rgba(0,0,0,.25); image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<div class="row" id="row"></div>
+<script type="module">
+import { drawBike, getSprite, SPRITE_W, SPRITE_H } from './js/sprites.js';
+
+const S = 6;
+const look = { hair: 0, shirt: 4, pants: 0, skin: 0 };
+const row = document.getElementById('row');
+
+for (const dir of ['down', 'left', 'right', 'up']) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  const cv = document.createElement('canvas');
+  cv.width = 46 * S;
+  cv.height = 52 * S;
+  cell.appendChild(cv);
+  const label = document.createElement('div');
+  label.textContent = dir;
+  cell.appendChild(label);
+  row.appendChild(cell);
+
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+  c.setTransform(S, 0, 0, S, 0, 0);
+
+  const cx = 23, cy = 44;      // 角色脚底
+  drawBike(c, cx, cy - 2, dir, 0.5, '#3f7fc4');
+  const spr = getSprite(dir, 0, look, 'ride');
+  c.drawImage(spr, Math.round(cx - SPRITE_W / 2), Math.round(cy - SPRITE_H + 2 - 7));
+
+  // 坐姿对照
+  const spr2 = getSprite(dir, 0, look, 'sit');
+  c.globalAlpha = 0.95;
+  c.drawImage(spr2, Math.round(cx - SPRITE_W / 2), Math.round(cy - SPRITE_H + 2 + 1));
+  c.globalAlpha = 1;
+}
+</script>
+</body>
+</html>

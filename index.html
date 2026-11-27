@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>像素清华 · Pixel THU</title>
+<meta name="description" content="像素画风的清华园：按真实相对方位画二校门、大礼堂、图书馆与主楼，多人实时在线闲逛、聊天。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%237fb96b'/%3E%3Crect x='3' y='6' width='10' height='8' fill='%238d97ab'/%3E%3Crect x='5' y='3' width='6' height='3' fill='%23a1957d'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="/style.css?v=1103c" />
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 顶部标题牌 -->
+<div id="brand" class="panel">
+  <div class="brand-mark"></div>
+  <div class="brand-text">
+    <b>像素清华</b>
+    <span>清华园 · 二校门－主楼</span>
+  </div>
+  <div class="brand-online"><i></i><em id="online-count">0</em> 人在校</div>
+</div>
+
+<!-- 左下提示 -->
+<div id="hint" class="panel">
+  <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 走动
+  <span class="dot">·</span> <kbd>Shift</kbd> 快走
+  <span class="dot">·</span> <kbd>R</kbd> 常驻跑步
+  <span class="dot">·</span> <kbd>F</kbd> 互动
+  <span class="dot">·</span> <kbd>Enter</kbd> 聊天
+  <span class="dot">·</span> <kbd>M</kbd> 地图
+  <span class="dot">·</span> 滚轮缩放
+</div>
+
+<!-- 小地图 -->
+<div id="minimap-wrap" class="panel" title="点一下打开校园地图，可以传送">
+  <div class="mm-head"><b id="mm-block">第(1,1)区块</b><span id="mm-time">--:--</span></div>
+  <canvas id="minimap" width="150" height="107"></canvas>
+  <div class="mm-foot">清华园 · © OpenStreetMap</div>
+</div>
+
+<!-- 右上操作 -->
+<div id="top-actions">
+  <button id="btn-run" class="pill" title="切换走路 / 跑步（按 R 也可以，按住 Shift 同样加速）">步行</button>
+  <button id="btn-speed" class="pill" hidden title="开发者：切换飞速模式">飞速 1x</button>
+  <button id="btn-edit" class="pill" hidden title="开发者：地图编辑（O）">编辑</button>
+  <button id="chat-toggle" class="pill" aria-label="聊天"> 聊天<i class="badge" hidden></i> </button>
+  <button id="btn-settings" class="pill" aria-label="设置">设置</button>
+</div>
+
+<!-- 设置 -->
+<div id="settings-panel" class="panel" hidden>
+  <header>
+    <b>设置</b>
+    <button id="settings-close" class="close">×</button>
+  </header>
+  <div class="set-tabs" id="set-tabs">
+    <button data-tab="opt" class="on">显示</button>
+    <button data-tab="how">操作指南</button>
+    <button data-tab="feat" id="tab-feat" hidden>已有功能</button>
+    <button data-tab="log">更新日志</button>
+  </div>
+  <div class="set-body">
+    <section data-panel="opt">
+      <div class="set-row">
+        <span>画质</span>
+        <div class="seg" id="quality-seg">
+          <button data-q="low">低</button>
+          <button data-q="mid">中</button>
+          <button data-q="high">高</button>
+        </div>
+      </div>
+      <p class="set-tip">高画质更清晰；低画质会关掉花草细节并按 1 倍像素渲染，老旧设备更流畅。</p>
+      <p class="set-tip">手机端建议先用「中」；如果发热或掉帧，切到「低」。</p>
+    </section>
+
+    <section data-panel="how" hidden>
+      <h4>电脑</h4>
+      <ul class="set-list">
+        <li><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> / 方向键 —— 走动</li>
+        <li><kbd>Shift</kbd> 快走 · <kbd>R</kbd> 切换常驻跑步</li>
+        <li><kbd>F</kbd> 互动：骑车 / 坐下 / 和 NPC 说话 / 看场景物</li>
+        <li><kbd>E</kbd> 进楼、上下楼、离开</li>
+        <li><kbd>M</kbd> 或点右上角小地图 —— 打开校园地图传送</li>
+        <li><kbd>Enter</kbd> 聊天 · 滚轮缩放画面</li>
+      </ul>
+      <h4>手机 / 平板</h4>
+      <ul class="set-list">
+        <li>左下 <b>摇杆</b> 移动，一直按住即可前进</li>
+        <li>右下 <b>圆形互动键</b> 等于 <kbd>F</kbd>：可以一边推摇杆一边按，骑车时也能直接下车</li>
+        <li>点右上角 <b>小地图</b> 打开地图：单指拖动、双指缩放、点圆点传送</li>
+        <li>地图里「取消」可退回原地；列表里每个地点都标了区块坐标</li>
+        <li>顶部 <b>聊</b> 打开校园广播</li>
+      </ul>
+    </section>
+
+    <section data-panel="feat" hidden>
+      <h4>地图版本与网址</h4>
+      <ul class="set-list">
+        <li><b>默认地址 http://localhost:3000</b> 直接进入 <b>OSM XML 版</b>（建筑最全，含二校门真实轮廓、中秋彩蛋 NPC）</li>
+        <li>官方网站矢量化图：<b>http://localhost:3000/?map=std</b></li>
+        <li>OSM 配准版：<b>http://localhost:3000/?map=osm</b></li>
+        <li>手机把 localhost 换成同一 WiFi 下的局域网 IP，参数不变；三版各自的编辑存档互不污染</li>
+      </ul>
+      <h4>位置与导航</h4>
+      <ul class="set-list">
+        <li>全图分 <b>40 个区块</b>（每块 400m），小地图实时显示「第(x,y)区块」</li>
+        <li><b>38 个传送点</b>，点小地图选点即传送，列表带区块坐标</li>
+        <li>小地图与大地图上都能看到 <b>自己和同学的位置</b>，放大显示昵称</li>
+      </ul>
+      <h4>校园巴士</h4>
+      <ul class="set-list">
+        <li>2 条线路（中轴往返线 + 东侧环线），共 18 个站，2 辆车对开</li>
+        <li>画面放大到 1.3 倍显示线路，站牌按 F 看下一班几分钟到</li>
+      </ul>
+      <h4>可交互场景物（走近按 F）</h4>
+      <ul class="set-list">
+        <li>垃圾桶 · 告示牌 · 自动售货机 · 邮筒 · 直饮水机 · 快递柜</li>
+        <li>校园猫 · 施工锥 · 消防栓 · 欢迎横幅 · 巴士站牌</li>
+        <li>连续按 F 会轮换文案</li>
+      </ul>
+      <h4>载具与出行</h4>
+      <ul class="set-list">
+        <li><b>自行车</b>：按 F 骑上，速度约为跑步的 1.4 倍，再按 F 停在身后</li>
+        <li>车的位置<b>全局同步</b>：你骑走的车别人那边会消失，你停下的车别人可以接着骑</li>
+        <li><b>校园巴士</b>：2 条环线、每站停 10 秒，靠近车辆按 F 上车，骑车时也能直接上</li>
+        <li><b>长椅</b>：按 F 坐下；旁边坐着同学时会自动让出半个位置</li>
+      </ul>
+      <h4>NPC（约 120 人，全部可按 F 对话）</h4>
+      <ul class="set-list">
+        <li>同学 · 老师 · 情侣 · 夜跑的人 · 看车大爷 · 保洁阿姨 · 保安 · 社团同学 · 看通知的老师 · 长椅上的同学</li>
+        <li>部分 NPC 有多级对话选项；靠近时头顶显示称呼，偶尔自言自语</li>
+        <li>行人和巴士按<b>统一世界时间</b>运行，所有人看到的画面一致</li>
+        <li>世界时间以<b>服务器时间为准</b>，各设备系统时钟不同也不会错位；同坐一辆巴士时位置完全重合</li>
+        <li>长椅上的同学、花草与路障保存在<b>本地场景文档</b>，启动时直接读取，不再按种子现场生成</li>
+        <li>进入房间自动<b>比对场景指纹</b>；发现与他人不一致时提示原因，并提供一键强制刷新</li>
+      </ul>
+      <h4>画面</h4>
+      <ul class="set-list">
+        <li>接近建筑时屋顶浮现<b>建筑名浮标</b>（原版 526 栋 / OSM 版 253 条）</li>
+        <li><b>4 种高大树种</b>（圆冠阔叶 / 秋色 / 针叶 / 杨树），比人物高一截，无粉色树；树高约人物两倍</li>
+        <li>树只有树根挡人，<b>钻进树冠会虚化</b>；走到<b>建筑后方</b>时楼的 2 层以上半透明、能看到主角；穿过<b>二校门</b>时门身略微遮挡</li>
+        <li>二校门、横幅、告示牌与树<b>按前后顺序绘制</b>，植物不再永远盖在招牌之上；路灯加高到明显高过头顶</li>
+        <li>地面分地砖 / 草地 / 柏油三类质感，桥有栏杆与铺装</li>
+      </ul>
+      <h4>开发者专属</h4>
+      <ul class="set-list">
+        <li>进入开发者模式时，顶部显示<b>彩虹提示条</b>「！！！꧁꫞已进入☬开发者模式꫞꧂！！！」</li>
+        <li>点击左上角<b>在线人数</b>：查看所有玩家昵称与所在区块，可一键传送</li>
+        <li>聊天页「<b>日志检测</b>」栏：所有人进入 / 离开时间与传送记录</li>
+        <li>缩略图上<b>点击任意位置</b>即可传送（不必点在圆点上）</li>
+        <li>顶部「<b>飞速</b>」胶囊：2 / 4 / 8 倍速，且无视障碍物</li>
+        <li>顶部「<b>编辑</b>」胶囊或按 <b>O</b>：点选建筑 / 道路 / 水系 / 绿地，改属性或在画布上<b>重画轮廓</b>，直接存盘</li>
+        <li>编辑器新增「<b>场景物</b>」「<b>树</b>」「<b>NPC</b>」图层：选好类型点「摆放」再点地图即可连续放置，可<b>删除</b>自行车 / 长椅 / 各类可交互物件与 NPC，可给树<b>换品种、调大小、隐藏</b></li>
+        <li>NPC 可编辑<b>名字</b>与<b>台词</b>（用「;」分多句），走近按 F 会用自定义称呼与台词；被摆放或拖过的 NPC 会固定在原地</li>
+        <li>选中任意对象后<b>按住拖动</b>即可调整位置（建筑 / 道路 / 水系 / 绿地 / 场景物 / 树 / NPC），保存后写入本地存档</li>
+        <li>场景物文档按地图版本分文件：原版 <b>scene.json</b>，OSM 版 <b>scene-osm.json</b>，OSM XML 版 <b>scene-xml.json</b>；树、场景物、NPC 都存这里，首次生成后落盘，之后每次启动 start.bat 都直接读取</li>
+        <li>场景指纹包含 NPC 的名字 / 台词 / 位置；开发者保存后立即通知在线玩家，场景不一致时会弹出对齐提示</li>
+        <li>地图编辑结果按版本分文件：原版 <b>overrides.json</b>，OSM 版 <b>overrides-osm.json</b>，XML 版 <b>overrides-xml.json</b>；点一次「保存到服务器」会同时写两套存档</li>
+        <li><b>Inkscape 精修</b>：双击 <b>inkscape-edit.bat</b> 导出并打开地图，改完双击 <b>inkscape-apply.bat</b> 导回（自动备份）</li>
+        <li><b>地图体检</b>：重新生成地图后跑 <b>node tools/vect/check_map.mjs</b>，输出凹多边形 / 超大合并体 / 路穿楼等问题清单</li>
+        <li>OSM 版数据重新生成：<b>node tools/vect/build_map_osm.mjs</b>（墙、剔除区、操场校准都在脚本里）</li>
+      </ul>
+    </section>
+
+    <section data-panel="log" hidden>
+      <ul class="set-log">
+        <li>
+          <time>2026年11月19日 17:59</time>
+          <p class="log-line"><b>调整</b>XML 版地图设为默认，另有两版底图地图废稿?map=std（官方矢量化图）与?map=osm（OSM 配准版）。</p>
+        </li>
+        <li> 
+          <time>2026年11月19日 00:23:51</time>
+          <p class="log-line"><b>新增</b>（按照欧导最开始的指示）更新了中秋节六个集章活动的彩蛋NPC，分散在校园各个位置（原位置），可以随机触发三段对话之一。目前就这样，没有其他功能了。</p>
+        </li>
+        <li>
+          <time>2026年11月18日 10:46</time>
+          <p class="log-line"><b>优化</b>优化了不同端登录时的场景生成逻辑，完全避免了不同视角场景不一致的问题。</p>
+        </li>
+        <li>
+          <time>2026年11月17日 11:54</time>
+          <p class="log-line"><b>新增</b>增加「场景物」图层、「树」图层。</p>
+        </li>
+        <li>
+          <time>2026年11月16日 14:14</time>
+          <p class="log-line"><b>优化</b>场景优化：树加高，增加4 种树型（圆冠阔叶 / 秋色 / 针叶 / 杨树），路灯加高；树的虚化、楼的虚化、二校门的虚化。</p>
+          <p class="log-line"><b>优化</b>优化了场景物图层的上下顺序。</p>
+        </li>
+        <li>
+          <time>2026年11月6日 21:24</time>
+          <p class="log-line"><b>新增</b>为了彻底修复场景显示不统一的问题，新增了「强制刷新以对齐场景」按钮，不同端各刷新一次即可对齐。</p>
+        </li>
+        <li>
+          <time>2026年11月6日 21:00</time>
+          <p class="log-line"><b>调整</b>时间逻辑改为使用同一套时间，位置同步频率提高。</p>
+        </li>
+        <li>
+          <time>2026年11月6日 14:00</time>
+          <p class="log-line"><b>调整</b>NPC 移速按真实情况重设，避免出现操场上跑操的同学2秒一圈的现象。</p>
+          <p class="log-line"><b>修复</b>修复了手机端「跑步」开关不能改变移速的问题。</p>
+        </li>
+        <li>
+          <time>2026年11月5日 21:00</time>
+          <p class="log-line"><b>优化</b>缩略图在手机上改为全屏自适应：宽高随屏幕尺寸与浏览器地址栏自动调整。</p>
+          <p class="log-line"><b>优化</b>略微提高了「图层」按钮的醒目程度。</p>
+        </li>
+        <li>
+          <time>2026年11月5日 20:20</time>
+          <p class="log-line"><b>新增</b>增加第三套校园地图?map=xml版本。</p>
+          <p class="log-line"><b>优化</b>二校门等建筑贴图、建模优化。</p>
+          <p class="log-line"><b>新增</b>校门传送点补齐至七个（东、西、南、北、东北、西北、东南门）。</p>
+        </li>
+        <li>
+          <time>2026年11月4日 00:50</time>
+          <p class="log-line"><b>修复</b>修复部分传送点位置偏移的问题，15 个传送点逐点校准。</p>
+        </li>
+        <li>
+          <time>2026年11月3日 18:00</time>
+          <p class="log-line"><b>优化</b>优化了编辑器的使用逻辑。</p>
+        </li>
+        <li>
+          <time>2026年11月3日 12:51</time>
+          <p class="log-line"><b>新增</b>新增了官方校园地图作为底图的版本。</p>
+          <p class="log-line"><b>优化</b>修复了地图破碎、AI识别错误的问题，优化了出生点、传送点、部分场景物的生成逻辑。</p>
+        </li>
+        <li>
+          <time>2026年11月3日 11:20</time>
+          <p class="log-line"><b>新增</b>增加缩略图的图层面板，包括自行车停放点、校园巴士与场景物。</p>
+          <p class="log-line"><b>优化</b>再次优化了场景的显示。</p>
+        </li>
+        <li>
+          <time>2026年11月3日 01:48</time>
+          <p class="log-line"><b>新增</b>增加校园巴士乘坐功能，走路靠近车辆、甚至骑行中，可以按 F 直接上车。</p>
+          <p class="log-line"><b>新增</b>缩略图与小地图上可以显示巴士站点、车辆的实时位置了。</p>
+          <p class="log-line"><b>新增</b>增加聊天分栏：校园广播与行动记录。</p>
+          <p class="log-line"><b>新增</b>增加开发者模式。</p>
+          <p class="log-line"><b>优化</b>聊天面板打开时不再自动聚焦输入框。</p>
+        </li>
+        <li>
+          <time>2026年11月2日 23:38</time>
+          <p class="log-line"><b>新增</b>增加传送点搜索功能，支持按名称查询；增加传送点分类列表，分「热门地点」与「全部地点」两部分。</p>
+          <p class="log-line"><b>优化</b>在主要传送点附近增加自行车。</p>
+          <p class="log-line"><b>优化</b>优化了地图、缩略图缩放时的显示逻辑；列表中选中的地点在当前缩放下也一并标出；统一传送点与玩家图标的颜色，传送点按重要程度分为四档大小；传送点列表按区块顺序排列，主出生点置顶。</p>
+        </li>
+        <li>
+          <time>2026年11月2日 23:05</time>
+          <p class="log-line"><b>新增</b>增加手机端右下角互动键，支持移动中操作。</p>
+          <p class="log-line"><b>新增</b>增加设置面板的「操作」「已有功能」「更新日志」分页。</p>
+          <p class="log-line"><b>修复</b>修复了手机端地图拖动中断的问题。</p>
+          <p class="log-line"><b>修复</b>修复了部分 NPC 无法对话的问题。</p>
+          <p class="log-line"><b>修复</b>修复了水木清华湖贴图画成绿色草坪的显示错误。</p>
+        </li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<!-- 当前场所 -->
+<div id="place-chip" class="panel" hidden></div>
+
+<!-- 交互提示 -->
+<button id="interact" class="interact" hidden></button>
+
+<!-- 手机端互动键（支持多点触控：可边推摇杆边按） -->
+<button id="action-fab" hidden aria-label="互动">
+  <span id="fab-text">互动</span>
+  <i id="fab-sub">按一下</i>
+</button>
+
+<!-- 首次进入的地图提示 -->
+<div id="map-tip" class="panel" hidden>
+  <button id="map-tip-close" class="close">×</button>
+  <b>点右上角小地图，可以打开校园地图</b>
+  <span>地图上能看到自己的区块坐标，也能直接传送到各处。</span>
+</div>
+
+<!-- 物件旁白 / 对话 -->
+<div id="note" class="panel" hidden>
+  <div class="note-head"><b id="note-title">物件</b><button id="note-close" class="close">×</button></div>
+  <p id="note-body"></p>
+  <div id="note-options" class="note-options" hidden></div>
+</div>
+
+<!-- 选点 / 传送地图 -->
+<div id="map-picker" class="overlay" hidden>
+  <div class="picker-card">
+    <header class="picker-head">
+      <div>
+        <h2 id="picker-title">选择你的起点</h2>
+        <p id="picker-hint">点地图上的圆点，或从右侧列表选一个地方</p>
+      </div>
+      <div class="picker-tools">
+        <button id="layer-btn" class="btn-ghost small" aria-expanded="false" aria-controls="layer-panel" title="显示 / 隐藏地图图层">
+          <span class="layer-ico" aria-hidden="true"></span>图层
+        </button>
+        <span class="picker-sub">清华园 · 核心区</span>
+      </div>
+    </header>
+    <div id="layer-panel" class="layer-panel" hidden>
+      <div class="layer-group">基础图层</div>
+      <label><input type="checkbox" data-base="buildings" checked /> 建筑</label>
+      <label><input type="checkbox" data-base="roads" checked /> 道路</label>
+      <label><input type="checkbox" data-base="water" checked /> 水系</label>
+      <label><input type="checkbox" data-base="lawns" checked /> 绿地</label>
+      <label><input type="checkbox" data-base="grounds" checked /> 运动场地</label>
+      <div class="layer-group">叠加图层</div>
+      <label><input type="checkbox" data-layer="bikes" /> 自行车停放点</label>
+      <label><input type="checkbox" data-layer="bus" checked /> 校园巴士（线路 + 车辆）</label>
+      <div class="layer-group">场景物</div>
+      <label><input type="checkbox" data-prop="bin" /> 垃圾桶</label>
+      <label><input type="checkbox" data-prop="board" /> 告示板</label>
+      <label><input type="checkbox" data-prop="vending" /> 自动售货机</label>
+      <label><input type="checkbox" data-prop="locker" /> 快递柜</label>
+      <label><input type="checkbox" data-prop="postbox" /> 邮筒</label>
+      <label><input type="checkbox" data-prop="fountain" /> 直饮水</label>
+      <label><input type="checkbox" data-prop="hydrant" /> 消防栓</label>
+      <label><input type="checkbox" data-prop="cone" /> 施工锥</label>
+      <label><input type="checkbox" data-prop="cat" /> 校园猫</label>
+      <label><input type="checkbox" data-prop="banner" /> 横幅</label>
+      <label><input type="checkbox" data-prop="busstop" /> 巴士站牌</label>
+    </div>
+    <div class="picker-body">
+      <div class="picker-canvas-wrap">
+        <canvas id="picker-map" width="600" height="668"></canvas>
+      </div>
+      <div class="picker-side">
+        <input id="spot-search" type="search" placeholder="搜索地点名称…" autocomplete="off" />
+        <ul id="spot-list"></ul>
+      </div>
+    </div>
+    <footer class="picker-foot">
+      <button id="picker-cancel" class="btn-ghost">取消</button>
+      <button id="picker-go" class="btn-primary">从这里进入</button>
+    </footer>
+  </div>
+</div>
+
+<!-- 聊天 -->
+
+
+<section id="chat-panel" class="panel" hidden>
+  <header>
+    <b id="chat-title">消息</b>
+    <div class="chat-tabs" id="chat-tabs">
+      <button data-pane="broadcast" class="on">广播</button>
+      <button data-pane="action">行动</button>
+      <button data-pane="devlog" hidden>日志</button>
+    </div>
+    <button id="chat-close" aria-label="关闭">×</button>
+  </header>
+  <div class="chat-body">
+    <div class="chat-col" data-col="broadcast">
+      <h5>校园广播</h5>
+      <div id="chat-lines" class="chat-scroll"></div>
+    </div>
+    <div class="chat-col" data-col="action">
+      <h5>行动记录</h5>
+      <div id="action-lines" class="chat-scroll"></div>
+    </div>
+    <div class="chat-col" data-col="devlog" hidden>
+      <h5>日志检测</h5>
+      <div id="devlog-lines" class="chat-scroll"></div>
+    </div>
+  </div>
+  <form id="chat-form" autocomplete="off">
+    <input id="chat-input" maxlength="160" placeholder="说点什么…（Enter 发送）" />
+    <button type="submit">发送</button>
+  </form>
+</section>
+
+<!-- 登录 -->
+<div id="login" class="overlay">
+  <div class="login-card">
+    <div class="login-head">
+      <h1>像素清华</h1>
+      <p>清华园 · 二校门－主楼</p>
+    </div>
+    <div class="login-body">
+      <canvas id="preview" width="150" height="180"></canvas>
+      <div class="looks">
+        <label>昵称
+          <input id="nick" maxlength="12" placeholder="给自己起个名字" />
+        </label>
+        <div class="look-row">
+          <span>发型</span>
+          <button data-look="hair" data-dir="-1">◀</button>
+          <em id="look-hair">1/8</em>
+          <button data-look="hair" data-dir="1">▶</button>
+        </div>
+        <div class="look-row">
+          <span>上衣</span>
+          <button data-look="shirt" data-dir="-1">◀</button>
+          <em id="look-shirt">1/10</em>
+          <button data-look="shirt" data-dir="1">▶</button>
+        </div>
+        <div class="look-row">
+          <span>裤子</span>
+          <button data-look="pants" data-dir="-1">◀</button>
+          <em id="look-pants">1/6</em>
+          <button data-look="pants" data-dir="1">▶</button>
+        </div>
+        <div class="look-row">
+          <span>肤色</span>
+          <button data-look="skin" data-dir="-1">◀</button>
+          <em id="look-skin">1/4</em>
+          <button data-look="skin" data-dir="1">▶</button>
+        </div>
+      </div>
+    </div>
+    <p id="login-hint" class="login-hint" hidden></p>
+    <button id="enter-btn" class="btn-primary">进入校园</button>
+    <p class="login-foot">匿名进入，昵称仅本次会话可见</p>
+  </div>
+</div>
+
+<!-- 在线玩家（开发者） -->
+<div id="online-panel" class="overlay" hidden>
+  <div class="online-card panel">
+    <header>
+      <b>在线玩家</b>
+      <span id="online-sub"></span>
+      <button id="online-close" class="close">×</button>
+    </header>
+    <ul id="online-list"></ul>
+  </div>
+</div>
+
+<!-- 移动端摇杆 -->
+<div id="stick" hidden>
+  <div class="stick-base"><i class="stick-knob"></i></div>
+  <button id="stick-chat" class="btn-fab small">聊</button>
+</div>
+
+<script type="module" src="/js/main.js?v=1103e"></script>
+</body>
+</html>
